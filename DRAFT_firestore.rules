@@ -1,0 +1,514 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'thantrysharanya@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Firestore Rules CEL has no loops. For lists up to 25 items we validate every element.
+    function isValidStrAt(arr, idx, itemMax) {
+      return idx >= arr.size() || (arr[idx] is string && arr[idx].size() >= 1 && arr[idx].size() <= itemMax);
+    }
+
+    function isValidIdAt(arr, idx, itemMax) {
+      return idx >= arr.size() || (arr[idx] is string && arr[idx].size() >= 1 && arr[idx].size() <= itemMax && arr[idx].matches('^[a-zA-Z0-9_\\-]+$'));
+    }
+
+    function isBoundedStringList12(arr, itemMax) {
+      return arr is list
+        && arr.size() <= 12
+        && isValidStrAt(arr, 0, itemMax) && isValidStrAt(arr, 1, itemMax)
+        && isValidStrAt(arr, 2, itemMax) && isValidStrAt(arr, 3, itemMax)
+        && isValidStrAt(arr, 4, itemMax) && isValidStrAt(arr, 5, itemMax)
+        && isValidStrAt(arr, 6, itemMax) && isValidStrAt(arr, 7, itemMax)
+        && isValidStrAt(arr, 8, itemMax) && isValidStrAt(arr, 9, itemMax)
+        && isValidStrAt(arr, 10, itemMax) && isValidStrAt(arr, 11, itemMax);
+    }
+
+    function isBoundedStringList16(arr, itemMax) {
+      return arr is list
+        && arr.size() <= 16
+        && isValidStrAt(arr, 0, itemMax) && isValidStrAt(arr, 1, itemMax)
+        && isValidStrAt(arr, 2, itemMax) && isValidStrAt(arr, 3, itemMax)
+        && isValidStrAt(arr, 4, itemMax) && isValidStrAt(arr, 5, itemMax)
+        && isValidStrAt(arr, 6, itemMax) && isValidStrAt(arr, 7, itemMax)
+        && isValidStrAt(arr, 8, itemMax) && isValidStrAt(arr, 9, itemMax)
+        && isValidStrAt(arr, 10, itemMax) && isValidStrAt(arr, 11, itemMax)
+        && isValidStrAt(arr, 12, itemMax) && isValidStrAt(arr, 13, itemMax)
+        && isValidStrAt(arr, 14, itemMax) && isValidStrAt(arr, 15, itemMax);
+    }
+
+    function isBoundedStringList25(arr, itemMax) {
+      return arr is list
+        && arr.size() <= 25
+        && isValidStrAt(arr, 0, itemMax) && isValidStrAt(arr, 1, itemMax)
+        && isValidStrAt(arr, 2, itemMax) && isValidStrAt(arr, 3, itemMax)
+        && isValidStrAt(arr, 4, itemMax) && isValidStrAt(arr, 5, itemMax)
+        && isValidStrAt(arr, 6, itemMax) && isValidStrAt(arr, 7, itemMax)
+        && isValidStrAt(arr, 8, itemMax) && isValidStrAt(arr, 9, itemMax)
+        && isValidStrAt(arr, 10, itemMax) && isValidStrAt(arr, 11, itemMax)
+        && isValidStrAt(arr, 12, itemMax) && isValidStrAt(arr, 13, itemMax)
+        && isValidStrAt(arr, 14, itemMax) && isValidStrAt(arr, 15, itemMax)
+        && isValidStrAt(arr, 16, itemMax) && isValidStrAt(arr, 17, itemMax)
+        && isValidStrAt(arr, 18, itemMax) && isValidStrAt(arr, 19, itemMax)
+        && isValidStrAt(arr, 20, itemMax) && isValidStrAt(arr, 21, itemMax)
+        && isValidStrAt(arr, 22, itemMax) && isValidStrAt(arr, 23, itemMax)
+        && isValidStrAt(arr, 24, itemMax);
+    }
+
+    // Firestore Rules CEL has no loops and caps total expression evaluations per request (1000).
+    // For ID lists up to 200 items, rules enforce size <= 200, indices 0..9, and the last element.
+    // Remaining interior indices (10..198) are validated client-side in src/services/firestoreService.ts.
+    function isBoundedIdList200(arr, itemMax) {
+      return arr is list
+        && arr.size() <= 200
+        && isValidIdAt(arr, 0, itemMax) && isValidIdAt(arr, 1, itemMax)
+        && isValidIdAt(arr, 2, itemMax) && isValidIdAt(arr, 3, itemMax)
+        && isValidIdAt(arr, 4, itemMax) && isValidIdAt(arr, 5, itemMax)
+        && isValidIdAt(arr, 6, itemMax) && isValidIdAt(arr, 7, itemMax)
+        && isValidIdAt(arr, 8, itemMax) && isValidIdAt(arr, 9, itemMax)
+        && (arr.size() == 0 || isValidIdAt(arr, arr.size() - 1, itemMax));
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'role', 'lowHz', 'highHz', 'preferredSa',
+          'registerComfort', 'experienceLevel', 'preferredLanguages',
+          'dislikedSongIds', 'likedSongIds', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'role', 'lowHz', 'highHz', 'preferredSa',
+          'preferredPitchClass', 'pitchSource', 'pitchConfirmedAt',
+          'registerComfort', 'experienceLevel', 'preferredLanguages',
+          'dislikedSongIds', 'likedSongIds', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role in ['performer', 'admin']
+        && data.lowHz is number && data.lowHz >= 0 && data.lowHz <= 1200
+        && data.highHz is number && data.highHz >= 0 && data.highHz <= 2000
+        && data.preferredSa is string && data.preferredSa.size() <= 16
+        && (!('preferredPitchClass' in data) || data.preferredPitchClass == null || data.preferredPitchClass in ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'])
+        && (!('pitchSource' in data) || data.pitchSource == null || data.pitchSource in ['microphone', 'uploaded_audio', 'manual_pitch_class', 'manual_range', 'default'])
+        && (!('pitchConfirmedAt' in data) || data.pitchConfirmedAt == null || (data.pitchConfirmedAt is string && data.pitchConfirmedAt.size() <= 64))
+        && data.registerComfort in ['low', 'mid', 'high', 'wide', 'unspecified']
+        && data.experienceLevel in ['beginner', 'intermediate', 'advanced', 'professional', 'unspecified']
+        && isBoundedStringList12(data.preferredLanguages, 48)
+        && isBoundedIdList200(data.dislikedSongIds, 128)
+        && isBoundedIdList200(data.likedSongIds, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogSong(data, songId) {
+      return data.keys().hasAll([
+          'songId', 'visibility', 'songName', 'language', 'category',
+          'artist', 'verificationStatus', 'payloadJson', 'updatedByUid',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'songId', 'visibility', 'songName', 'language', 'category',
+          'artist', 'verificationStatus', 'payloadJson', 'updatedByUid',
+          'createdAt', 'updatedAt'
+        ])
+        && data.songId == songId
+        && isValidId(data.songId)
+        && data.visibility == 'catalog'
+        && data.songName is string && data.songName.size() >= 1 && data.songName.size() <= 180
+        && data.language is string && data.language.size() >= 1 && data.language.size() <= 64
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 64
+        && data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 180
+        && data.verificationStatus in ['verified', 'partially_verified', 'ai_suggested', 'unverified', 'rejected']
+        && data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 16000
+        && isValidId(data.updatedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEventCategory(data, eventId) {
+      return data.keys().hasAll([
+          'eventId', 'visibility', 'name', 'description', 'subEvents', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'eventId', 'visibility', 'name', 'description', 'subEvents', 'createdAt', 'updatedAt'
+        ])
+        && data.eventId == eventId
+        && isValidId(data.eventId)
+        && data.visibility == 'catalog'
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.description is string && data.description.size() <= 400
+        && isBoundedStringList25(data.subEvents, 100)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSongCandidate(data, candidateId) {
+      return data.keys().hasAll([
+          'candidateId', 'submittedBy', 'songName', 'artist', 'language',
+          'sourceName', 'sourceUrl', 'status', 'payloadJson', 'reviewerNote',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'candidateId', 'submittedBy', 'songName', 'artist', 'language',
+          'sourceName', 'sourceUrl', 'status', 'payloadJson', 'reviewerNote',
+          'createdAt', 'updatedAt'
+        ])
+        && data.candidateId == candidateId
+        && isValidId(data.candidateId)
+        && isValidId(data.submittedBy)
+        && data.songName is string && data.songName.size() >= 1 && data.songName.size() <= 180
+        && data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 180
+        && data.language is string && data.language.size() >= 1 && data.language.size() <= 64
+        && data.sourceName is string && data.sourceName.size() >= 1 && data.sourceName.size() <= 80
+        && data.sourceUrl is string && data.sourceUrl.size() <= 400
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 16000
+        && data.reviewerNote is string && data.reviewerNote.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPitchAnalysis(data, analysisId) {
+      return data.keys().hasAll([
+          'analysisId', 'userId', 'songId', 'label', 'sourceType', 'algorithmVersion',
+          'sampleRate', 'durationSec', 'minHz', 'maxHz', 'medianHz',
+          'voicedRatio', 'confidence', 'tonicSa', 'swaraSummary', 'isPublic', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'analysisId', 'userId', 'songId', 'label', 'sourceType', 'algorithmVersion',
+          'sampleRate', 'durationSec', 'minHz', 'maxHz', 'medianHz',
+          'voicedRatio', 'confidence', 'tonicSa', 'swaraSummary', 'isPublic', 'createdAt'
+        ])
+        && data.analysisId == analysisId
+        && isValidId(data.analysisId)
+        && isValidId(data.userId)
+        && data.songId is string && data.songId.size() <= 128
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 140
+        && data.sourceType in ['uploaded_audio', 'microphone', 'synthetic_reference']
+        && data.algorithmVersion is string && data.algorithmVersion.size() >= 1 && data.algorithmVersion.size() <= 64
+        && data.sampleRate is int && data.sampleRate >= 8000 && data.sampleRate <= 192000
+        && data.durationSec is number && data.durationSec > 0 && data.durationSec <= 1800
+        && data.minHz is number && data.minHz >= 0 && data.minHz <= 2000
+        && data.maxHz is number && data.maxHz >= 0 && data.maxHz <= 2000
+        && data.medianHz is number && data.medianHz >= 0 && data.medianHz <= 2000
+        && data.voicedRatio is number && data.voicedRatio >= 0 && data.voicedRatio <= 1
+        && data.confidence is number && data.confidence >= 0 && data.confidence <= 1
+        && data.tonicSa is string && data.tonicSa.size() >= 1 && data.tonicSa.size() <= 16
+        && isBoundedStringList16(data.swaraSummary, 32)
+        && data.isPublic is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFeedback(data, feedbackId) {
+      return data.keys().hasAll([
+          'feedbackId', 'userId', 'songId', 'songName', 'eventId',
+          'feedbackCategory', 'explanation', 'reviewStatus', 'reviewerNote',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'feedbackId', 'userId', 'songId', 'songName', 'eventId',
+          'feedbackCategory', 'explanation', 'reviewStatus', 'reviewerNote',
+          'createdAt', 'updatedAt'
+        ])
+        && data.feedbackId == feedbackId
+        && isValidId(data.feedbackId)
+        && isValidId(data.userId)
+        && data.songId is string && data.songId.size() >= 1 && data.songId.size() <= 128
+        && data.songName is string && data.songName.size() >= 1 && data.songName.size() <= 180
+        && data.eventId is string && data.eventId.size() <= 128
+        && data.feedbackCategory in [
+          'suitable', 'unsuitable', 'wrong_event', 'wrong_pitch',
+          'wrong_difficulty', 'wrong_singer_combo', 'wrong_mood',
+          'wrong_audience', 'other_metadata'
+        ]
+        && data.explanation is string && data.explanation.size() <= 600
+        && data.reviewStatus in ['pending', 'approved', 'rejected']
+        && data.reviewerNote is string && data.reviewerNote.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCorrectionHistory(data, correctionId) {
+      return data.keys().hasAll([
+          'correctionId', 'visibility', 'songId', 'field', 'previousValue',
+          'newValue', 'sourceFeedbackId', 'approvedByUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'correctionId', 'visibility', 'songId', 'songName', 'field', 'previousValue',
+          'newValue', 'sourceFeedbackId', 'approvedByUid', 'createdAt'
+        ])
+        && (!('songName' in data) || (data.songName is string && data.songName.size() <= 180))
+        && data.correctionId == correctionId
+        && isValidId(data.correctionId)
+        && data.visibility == 'catalog'
+        && data.songId is string && data.songId.size() >= 1 && data.songId.size() <= 128
+        && data.field is string && data.field.size() >= 1 && data.field.size() <= 80
+        && data.previousValue is string && data.previousValue.size() <= 500
+        && data.newValue is string && data.newValue.size() <= 500
+        && data.sourceFeedbackId is string && data.sourceFeedbackId.size() <= 128
+        && isValidId(data.approvedByUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLyricsReview(data, reviewId) {
+      return data.keys().hasAll([
+          'reviewId', 'submittedBy', 'songId', 'songName', 'lyricsSource',
+          'detectedLanguage', 'suggestedThemes', 'suggestedMoods', 'suggestedEvents',
+          'suggestedAudience', 'rationale', 'reviewStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reviewId', 'submittedBy', 'songId', 'songName', 'lyricsSource',
+          'detectedLanguage', 'suggestedThemes', 'suggestedMoods', 'suggestedEvents',
+          'suggestedAudience', 'rationale', 'reviewStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.reviewId == reviewId
+        && isValidId(data.reviewId)
+        && isValidId(data.submittedBy)
+        && data.songId is string && data.songId.size() <= 128
+        && data.songName is string && data.songName.size() >= 1 && data.songName.size() <= 180
+        && data.lyricsSource is string && data.lyricsSource.size() >= 1 && data.lyricsSource.size() <= 160
+        && data.detectedLanguage is string && data.detectedLanguage.size() >= 1 && data.detectedLanguage.size() <= 64
+        && isBoundedStringList12(data.suggestedThemes, 64)
+        && isBoundedStringList12(data.suggestedMoods, 64)
+        && isBoundedStringList12(data.suggestedEvents, 64)
+        && isBoundedStringList12(data.suggestedAudience, 64)
+        && data.rationale is string && data.rationale.size() <= 600
+        && data.reviewStatus in ['pending', 'approved', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Matchers ---
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if false;
+      allow create, update, delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && (incoming().role == 'performer' || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (incoming().role == existing().role || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'role', 'lowHz', 'highHz', 'preferredSa',
+          'preferredPitchClass', 'pitchSource', 'pitchConfirmedAt',
+          'registerComfort', 'experienceLevel', 'preferredLanguages',
+          'dislikedSongIds', 'likedSongIds', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /songs/{songId} {
+      allow get: if isValidId(songId) && isVerifiedUser() && (existing().visibility == 'catalog' || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.visibility == 'catalog' || isAdmin());
+
+      allow create: if isValidId(songId)
+        && isAdmin()
+        && isValidCatalogSong(incoming(), songId)
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(songId)
+        && isAdmin()
+        && isValidCatalogSong(incoming(), songId)
+        && incoming().songId == existing().songId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'songName', 'language', 'category', 'artist',
+          'verificationStatus', 'payloadJson', 'updatedByUid', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(songId) && isAdmin();
+    }
+
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && isVerifiedUser() && (existing().visibility == 'catalog' || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.visibility == 'catalog' || isAdmin());
+
+      allow create: if isValidId(eventId)
+        && isAdmin()
+        && isValidEventCategory(incoming(), eventId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(eventId)
+        && isAdmin()
+        && isValidEventCategory(incoming(), eventId)
+        && incoming().eventId == existing().eventId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'description', 'subEvents', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    match /songCandidates/{candidateId} {
+      allow get: if isValidId(candidateId) && isVerifiedUser() && (existing().submittedBy == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.submittedBy == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(candidateId)
+        && isVerifiedUser()
+        && isValidSongCandidate(incoming(), candidateId)
+        && incoming().submittedBy == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(candidateId)
+        && isAdmin()
+        && isValidSongCandidate(incoming(), candidateId)
+        && existing().status == 'pending'
+        && incoming().candidateId == existing().candidateId
+        && incoming().submittedBy == existing().submittedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'reviewerNote', 'payloadJson', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(candidateId) && isAdmin();
+    }
+
+    match /pitchAnalyses/{analysisId} {
+      allow get: if isValidId(analysisId) && isVerifiedUser() && (existing().userId == request.auth.uid || existing().isPublic == true || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.userId == request.auth.uid || resource.data.isPublic == true || isAdmin());
+
+      allow create: if isValidId(analysisId)
+        && isVerifiedUser()
+        && isValidPitchAnalysis(incoming(), analysisId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      // Immutable analysis history: never overwrite previous analysis results
+      allow update: if false;
+
+      allow delete: if isValidId(analysisId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(feedbackId)
+        && isVerifiedUser()
+        && isValidFeedback(incoming(), feedbackId)
+        && incoming().userId == request.auth.uid
+        && incoming().reviewStatus == 'pending'
+        && incoming().reviewerNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(feedbackId)
+        && isAdmin()
+        && isValidFeedback(incoming(), feedbackId)
+        && existing().reviewStatus == 'pending'
+        && incoming().feedbackId == existing().feedbackId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'reviewStatus', 'reviewerNote', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(feedbackId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /correctionHistory/{correctionId} {
+      allow get: if isValidId(correctionId) && isVerifiedUser() && (existing().visibility == 'catalog' || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.visibility == 'catalog' || isAdmin());
+
+      allow create: if isValidId(correctionId)
+        && isAdmin()
+        && isValidCorrectionHistory(incoming(), correctionId)
+        && incoming().approvedByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    match /lyricsReviews/{reviewId} {
+      allow get: if isValidId(reviewId) && isVerifiedUser() && (existing().submittedBy == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.submittedBy == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(reviewId)
+        && isVerifiedUser()
+        && isValidLyricsReview(incoming(), reviewId)
+        && incoming().submittedBy == request.auth.uid
+        && incoming().reviewStatus == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(reviewId)
+        && isAdmin()
+        && isValidLyricsReview(incoming(), reviewId)
+        && existing().reviewStatus == 'pending'
+        && incoming().reviewId == existing().reviewId
+        && incoming().submittedBy == existing().submittedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'reviewStatus', 'suggestedThemes', 'suggestedMoods',
+          'suggestedEvents', 'suggestedAudience', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(reviewId) && isAdmin();
+    }
+  }
+}

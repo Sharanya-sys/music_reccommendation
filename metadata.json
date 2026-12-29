@@ -1,0 +1,6 @@
+{
+  "name": "PitchMatch",
+  "description": "Multi-Dimensional Personalized Song Recommendation System for Event-Based Performances, combining event taxonomy, Indian & Western pitch analysis, lyrics intelligence, and explainable weighted ranking.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

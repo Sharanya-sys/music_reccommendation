@@ -1,0 +1,234 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Singer and listener vocal profile, role metadata, and personal recommendation preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["performer", "admin"] },
+        "lowHz": { "type": "number" },
+        "highHz": { "type": "number" },
+        "preferredSa": { "type": "string", "maxLength": 16 },
+        "preferredPitchClass": { "type": ["string", "null"], "enum": ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B", null] },
+        "pitchSource": { "type": ["string", "null"], "enum": ["microphone", "uploaded_audio", "manual_pitch_class", "manual_range", "default", null] },
+        "pitchConfirmedAt": { "type": ["string", "null"], "maxLength": 64 },
+        "registerComfort": { "type": "string", "enum": ["low", "mid", "high", "wide", "unspecified"] },
+        "experienceLevel": { "type": "string", "enum": ["beginner", "intermediate", "advanced", "professional", "unspecified"] },
+        "preferredLanguages": { "type": "array" },
+        "dislikedSongIds": { "type": "array" },
+        "likedSongIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "displayName", "role", "lowHz", "highHz", "preferredSa",
+        "registerComfort", "experienceLevel", "preferredLanguages",
+        "dislikedSongIds", "likedSongIds", "createdAt", "updatedAt"
+      ]
+    },
+    "CatalogSong": {
+      "title": "CatalogSong",
+      "description": "Admin-managed master song additions and verified enrichments.",
+      "type": "object",
+      "properties": {
+        "songId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["catalog"] },
+        "songName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "language": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "artist": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "verificationStatus": { "type": "string", "enum": ["verified", "partially_verified", "ai_suggested", "unverified", "rejected"] },
+        "payloadJson": { "type": "string", "maxLength": 16000 },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "songId", "visibility", "songName", "language", "category",
+        "artist", "verificationStatus", "payloadJson", "updatedByUid",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "EventCategoryDoc": {
+      "title": "EventCategoryDoc",
+      "description": "Admin-managed event category and sub-events configuration.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["catalog"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 400 },
+        "subEvents": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventId", "visibility", "name", "description", "subEvents", "createdAt", "updatedAt"]
+    },
+    "SongCandidate": {
+      "title": "SongCandidate",
+      "description": "Candidate song imported from MusicBrainz, Wikidata, or CSV awaiting admin review.",
+      "type": "object",
+      "properties": {
+        "candidateId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "submittedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "songName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "artist": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "language": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "sourceName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sourceUrl": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "payloadJson": { "type": "string", "maxLength": 16000 },
+        "reviewerNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "candidateId", "submittedBy", "songName", "artist", "language",
+        "sourceName", "sourceUrl", "status", "payloadJson", "reviewerNote",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "PitchAnalysisRecord": {
+      "title": "PitchAnalysisRecord",
+      "description": "Real audio signal analysis record with F0 bounds, tonic Sa, swaras, and algorithm metadata.",
+      "type": "object",
+      "properties": {
+        "analysisId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "songId": { "type": "string", "maxLength": 128 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "sourceType": { "type": "string", "enum": ["uploaded_audio", "microphone", "synthetic_reference"] },
+        "algorithmVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "sampleRate": { "type": "integer" },
+        "durationSec": { "type": "number" },
+        "minHz": { "type": "number" },
+        "maxHz": { "type": "number" },
+        "medianHz": { "type": "number" },
+        "voicedRatio": { "type": "number" },
+        "confidence": { "type": "number" },
+        "tonicSa": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "swaraSummary": { "type": "array" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "analysisId", "userId", "songId", "label", "sourceType", "algorithmVersion",
+        "sampleRate", "durationSec", "minHz", "maxHz", "medianHz",
+        "voicedRatio", "confidence", "tonicSa", "swaraSummary", "isPublic", "createdAt"
+      ]
+    },
+    "RecommendationFeedback": {
+      "title": "RecommendationFeedback",
+      "description": "Structured user feedback on recommendation suitability or metadata accuracy.",
+      "type": "object",
+      "properties": {
+        "feedbackId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "songId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "songName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "eventId": { "type": "string", "maxLength": 128 },
+        "feedbackCategory": {
+          "type": "string",
+          "enum": [
+            "suitable", "unsuitable", "wrong_event", "wrong_pitch",
+            "wrong_difficulty", "wrong_singer_combo", "wrong_mood",
+            "wrong_audience", "other_metadata"
+          ]
+        },
+        "explanation": { "type": "string", "maxLength": 600 },
+        "reviewStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewerNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "feedbackId", "userId", "songId", "songName", "eventId",
+        "feedbackCategory", "explanation", "reviewStatus", "reviewerNote",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "CorrectionHistoryDoc": {
+      "title": "CorrectionHistoryDoc",
+      "description": "Immutable log of admin-verified metadata corrections.",
+      "type": "object",
+      "properties": {
+        "correctionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["catalog"] },
+        "songId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "songName": { "type": "string", "maxLength": 180 },
+        "field": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "previousValue": { "type": "string", "maxLength": 500 },
+        "newValue": { "type": "string", "maxLength": 500 },
+        "sourceFeedbackId": { "type": "string", "maxLength": 128 },
+        "approvedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "correctionId", "visibility", "songId", "field", "previousValue",
+        "newValue", "sourceFeedbackId", "approvedByUid", "createdAt"
+      ]
+    },
+    "LyricsReviewDoc": {
+      "title": "LyricsReviewDoc",
+      "description": "Lyrics retrieval attribution and AI-suggested metadata awaiting human review.",
+      "type": "object",
+      "properties": {
+        "reviewId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "submittedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "songId": { "type": "string", "maxLength": 128 },
+        "songName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "lyricsSource": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "detectedLanguage": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "suggestedThemes": { "type": "array" },
+        "suggestedMoods": { "type": "array" },
+        "suggestedEvents": { "type": "array" },
+        "suggestedAudience": { "type": "array" },
+        "rationale": { "type": "string", "maxLength": 600 },
+        "reviewStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "reviewId", "submittedBy", "songId", "songName", "lyricsSource",
+        "detectedLanguage", "suggestedThemes", "suggestedMoods", "suggestedEvents",
+        "suggestedAudience", "rationale", "reviewStatus", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Performer vocal profile and user preferences."
+    },
+    "/songs/{songId}": {
+      "schema": { "$ref": "#/entities/CatalogSong" },
+      "description": "Admin-managed master song records and updates."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/EventCategoryDoc" },
+      "description": "Admin-managed event taxonomy records."
+    },
+    "/songCandidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/SongCandidate" },
+      "description": "External & CSV candidate songs pending review."
+    },
+    "/pitchAnalyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/PitchAnalysisRecord" },
+      "description": "Immutable history of real audio F0 & swara analyses."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/RecommendationFeedback" },
+      "description": "User recommendation and metadata feedback queue."
+    },
+    "/correctionHistory/{correctionId}": {
+      "schema": { "$ref": "#/entities/CorrectionHistoryDoc" },
+      "description": "Audit trail of admin-approved metadata corrections."
+    },
+    "/lyricsReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/LyricsReviewDoc" },
+      "description": "Lyrics intelligence NLP suggestions awaiting review."
+    }
+  }
+}
